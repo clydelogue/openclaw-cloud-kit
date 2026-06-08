@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Email Intelligence — Pipeline Results</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #232738;
+    --border: #2e3348;
+    --text: #e4e6ef;
+    --text2: #9498ae;
+    --accent: #6c7cff;
+    --green: #34d399;
+    --yellow: #fbbf24;
+    --orange: #f97316;
+    --red: #ef4444;
+    --cyan: #22d3ee;
+    --pink: #f472b6;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.6; padding: 0;
+  }
+  .header {
+    background: linear-gradient(135deg, #1a1d27 0%, #232738 100%);
+    border-bottom: 1px solid var(--border); padding: 32px 40px;
+  }
+  .header h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.5px; }
+  .header .subtitle { color: var(--text2); font-size: 14px; margin-top: 4px; }
+
+  .stats-bar { display: flex; gap: 1px; background: var(--border); }
+  .stat { flex: 1; background: var(--surface); padding: 20px 24px; text-align: center; }
+  .stat .number { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--text2); margin-top: 4px; }
+
+  .main { padding: 32px 40px; max-width: 1400px; margin: 0 auto; }
+  .section { margin-bottom: 40px; }
+  .section-title {
+    font-size: 16px; font-weight: 600; color: var(--text2); text-transform: uppercase;
+    letter-spacing: 1.5px; margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
+  }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* Funnel */
+  .funnel { display: flex; align-items: center; gap: 0; margin-bottom: 8px; }
+  .funnel-step { text-align: center; flex: 1; }
+  .funnel-bar {
+    height: 48px; display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 700; border-radius: 6px; margin-bottom: 8px;
+  }
+  .funnel-step .label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; }
+  .funnel-arrow { font-size: 20px; color: var(--text2); padding: 0 4px; flex-shrink: 0; margin-bottom: 20px; }
+
+  /* Cards */
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 28px; margin-bottom: 16px; transition: border-color 0.2s;
+  }
+  .card:hover { border-color: var(--accent); }
+  .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+  .card-title { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+  .card-type-tag {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--text2);
+    margin-bottom: 4px;
+  }
+  .priority-badge {
+    padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap;
+  }
+  .priority-action_needed { background: rgba(239,68,68,0.15); color: var(--red); }
+  .priority-monitor { background: rgba(251,191,36,0.15); color: var(--yellow); }
+  .priority-fyi { background: rgba(52,211,153,0.15); color: var(--green); }
+  .priority-urgent { background: rgba(239,68,68,0.25); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
+
+  .card-narrative { color: var(--text); font-size: 15px; line-height: 1.7; margin-bottom: 20px; }
+  .card-action {
+    background: rgba(108,124,255,0.08); border: 1px solid rgba(108,124,255,0.2);
+    border-radius: 8px; padding: 14px 18px; margin-bottom: 20px; font-size: 14px;
+  }
+  .card-action-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--accent); font-weight: 600; margin-bottom: 6px; }
+
+  .card-meta { display: flex; gap: 32px; flex-wrap: wrap; }
+  .meta-group {}
+  .meta-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--text2); margin-bottom: 8px; font-weight: 600; }
+  .meta-item { font-size: 13px; color: var(--text); padding: 3px 0; }
+  .meta-item .role { color: var(--text2); }
+  .confidence {
+    display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px;
+    font-variant-numeric: tabular-nums; background: var(--surface2); color: var(--text2);
+  }
+  .deadline-item { color: var(--yellow); font-size: 13px; padding: 3px 0; }
+
+  /* Group type icons */
+  .group-icon { margin-right: 6px; }
+
+  /* Cluster viz */
+  .cluster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+  .cluster-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px;
+  }
+  .cluster-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+  .cluster-title { font-weight: 600; font-size: 14px; }
+  .cluster-type-badge {
+    padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .type-situation { background: rgba(108,124,255,0.12); color: var(--accent); }
+  .type-money { background: rgba(52,211,153,0.12); color: var(--green); }
+  .type-accounts_and_alerts { background: rgba(251,191,36,0.12); color: var(--yellow); }
+  .type-subscriptions { background: rgba(249,115,22,0.12); color: var(--orange); }
+  .type-orders_and_deliveries { background: rgba(34,211,238,0.12); color: var(--cyan); }
+  .type-people { background: rgba(244,114,182,0.12); color: var(--pink); }
+  .type-tasks { background: rgba(239,68,68,0.12); color: var(--red); }
+  .type-other { background: rgba(148,152,174,0.12); color: var(--text2); }
+
+  .cluster-summary { font-size: 12px; color: var(--text2); line-height: 1.5; margin-bottom: 10px; }
+  .cluster-email-count { font-size: 11px; color: var(--text2); }
+  .entity-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .entity-pill {
+    display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 500;
+    background: rgba(108,124,255,0.08); color: var(--text2);
+  }
+
+  /* Cost */
+  .cost-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+    background: var(--border); border-radius: 10px; overflow: hidden;
+  }
+  .cost-cell { background: var(--surface); padding: 16px 20px; text-align: center; }
+  .cost-cell .cost-val { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cost-cell .cost-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--text2); margin-top: 4px; }
+  .cost-cell .cost-detail { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .cost-summary { margin-top: 16px; display: flex; gap: 32px; justify-content: center; }
+  .cost-big { text-align: center; }
+  .cost-big .number { font-size: 28px; font-weight: 700; }
+  .cost-big .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--text2); }
+
+  /* Triage table */
+  .triage-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .triage-table { width: 100%; border-collapse: collapse; }
+  .triage-table th {
+    text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--text2); padding: 10px 12px; border-bottom: 1px solid var(--border); font-weight: 600;
+  }
+  .triage-table td { padding: 10px 12px; border-bottom: 1px solid rgba(46,51,72,0.5); font-size: 13px; vertical-align: top; }
+  .triage-table tr:hover td { background: rgba(108,124,255,0.04); }
+  .cat-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; }
+  .cat-client { background: rgba(108,124,255,0.15); color: var(--accent); }
+  .cat-financial { background: rgba(52,211,153,0.15); color: var(--green); }
+  .cat-personal { background: rgba(251,191,36,0.15); color: var(--yellow); }
+  .cat-internal { background: rgba(34,211,238,0.15); color: var(--cyan); }
+  .cat-vendor { background: rgba(249,115,22,0.15); color: var(--orange); }
+  .cat-scheduling { background: rgba(244,114,182,0.15); color: var(--pink); }
+  .cat-notification_noise { background: rgba(148,152,174,0.15); color: var(--text2); }
+  .urg-high { color: var(--red); font-weight: 600; }
+  .urg-medium { color: var(--yellow); }
+  .urg-low { color: var(--text2); }
+  .override-tag { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 10px; background: rgba(108,124,255,0.15); color: var(--accent); margin-left: 6px; }
+
+  .loading { text-align: center; padding: 40px; color: var(--text2); }
+
+  @media (max-width: 768px) {
+    .header { padding: 24px 20px; }
+    .main { padding: 24px 20px; }
+    .stats-bar { flex-wrap: wrap; }
+    .stat { flex: 1 1 50%; }
+    .card-meta { flex-direction: column; gap: 16px; }
+    .cost-grid { grid-template-columns: 1fr 1fr; }
+    .cluster-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Email Intelligence Pipeline</h1>
+  <div class="subtitle" id="subtitle">Loading...</div>
+</div>
+
+<div class="stats-bar" id="stats-bar"></div>
+
+<div class="main">
+  <div class="section">
+    <div class="section-title">Pipeline Funnel</div>
+    <div class="funnel" id="funnel"></div>
+    <div id="funnel-detail" style="text-align:center;font-size:13px;color:var(--text2);margin-top:8px;"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Situation Cards</div>
+    <div id="cards-container"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Cluster Map</div>
+    <div class="cluster-grid" id="cluster-container"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Triage Results &mdash; Kept Emails</div>
+    <div class="triage-wrap">
+      <table class="triage-table">
+        <thead><tr><th>Category</th><th>Urgency</th><th>Subject</th><th>From</th><th>Summary</th></tr></thead>
+        <tbody id="triage-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Cost Breakdown</div>
+    <div class="cost-grid" id="cost-grid"></div>
+    <div class="cost-summary" id="cost-summary"></div>
+  </div>
+</div>
+
+<script>
+// Data is inlined by the build step below
+const DATA = {
+  cards: null,
+  clusters: null,
+  triage: null,
+  emails: null,
+  usage: null,
+  cost: null,
+};
+
+// Group type display config
+const GROUP_ICONS = {
+  money: '💰', accounts_and_alerts: '🔔', subscriptions: '🔄',
+  orders_and_deliveries: '📦', people: '👤', tasks: '📋', other: '📌',
+  situation: '🔗',
+};
+const GROUP_LABELS = {
+  money: 'Money', accounts_and_alerts: 'Alerts', subscriptions: 'Subscriptions',
+  orders_and_deliveries: 'Orders', people: 'People', tasks: 'Tasks', other: 'Other',
+  situation: 'Situation',
+};
+
+function extractFrom(fromStr) {
+  if (!fromStr) return '?';
+  const match = fromStr.match(/^([^<]+)/);
+  return match ? match[1].replace(/"/g, '').trim() : fromStr.split('@')[0];
+}
+
+function renderStats(data) {
+  const totalEmails = Object.keys(data.triage).length;
+  const skipped = Object.values(data.triage).filter(t => t.skip).length;
+  const kept = totalEmails - skipped;
+  const situations = data.clusters.situations?.length || 0;
+  const standaloneGroups = data.clusters.standalone_groups?.length || 0;
+  const totalCards = data.cards.length;
+
+  document.getElementById('subtitle').textContent =
+    `${totalEmails} emails processed \u00b7 ${new Date().toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'})}`;
+
+  const costTotal = data.cost?.summary?.total_cost_usd;
+  const stats = [
+    { number: totalEmails, label: 'Emails In', color: '' },
+    { number: skipped, label: 'Noise Filtered', color: 'var(--text2)' },
+    { number: kept, label: 'Kept', color: 'var(--accent)' },
+    { number: situations, label: 'Situations', color: 'var(--cyan)' },
+    { number: standaloneGroups, label: 'Standalone Groups', color: 'var(--yellow)' },
+    { number: totalCards, label: 'Cards', color: 'var(--green)' },
+    { number: costTotal ? `$${costTotal.toFixed(2)}` : '?', label: 'Total Cost', color: 'var(--green)' },
+  ];
+
+  document.getElementById('stats-bar').innerHTML = stats.map(s => `
+    <div class="stat">
+      <div class="number" style="color:${s.color}">${s.number}</div>
+      <div class="label">${s.label}</div>
+    </div>
+  `).join('');
+
+  // Funnel
+  const skipPct = Math.round(100 * skipped / totalEmails);
+  document.getElementById('funnel').innerHTML = `
+    <div class="funnel-step">
+      <div class="funnel-bar" style="background:rgba(108,124,255,0.15);color:var(--accent);">${totalEmails}</div>
+      <div class="label">Inbox</div>
+    </div>
+    <div class="funnel-arrow">\u2192</div>
+    <div class="funnel-step">
+      <div class="funnel-bar" style="background:rgba(52,211,153,0.12);color:var(--green);">${kept}</div>
+      <div class="label">Triaged (${skipPct}% filtered)</div>
+    </div>
+    <div class="funnel-arrow">\u2192</div>
+    <div class="funnel-step">
+      <div class="funnel-bar" style="background:rgba(251,191,36,0.12);color:var(--yellow);">${situations + standaloneGroups}</div>
+      <div class="label">Groups</div>
+    </div>
+    <div class="funnel-arrow">\u2192</div>
+    <div class="funnel-step">
+      <div class="funnel-bar" style="background:rgba(34,211,238,0.12);color:var(--cyan);">${totalCards}</div>
+      <div class="label">Cards</div>
+    </div>
+  `;
+
+  const overrides = Object.values(data.triage).filter(t => t._known_contact_override).length;
+  const unclustered = data.clusters.unclustered_email_ids?.length || 0;
+  document.getElementById('funnel-detail').textContent =
+    `${overrides} known-contact override${overrides !== 1 ? 's' : ''} \u00b7 ${unclustered} unclustered email${unclustered !== 1 ? 's' : ''}`;
+}
+
+function renderCards(data) {
+  const container = document.getElementById('cards-container');
+  // Sort: action_needed/urgent first, then monitor, then fyi
+  const priorityOrder = { urgent: 0, action_needed: 1, monitor: 2, fyi: 3 };
+  const sorted = [...data.cards].sort((a, b) => {
+    const pa = priorityOrder[a.card?.priority] ?? 9;
+    const pb = priorityOrder[b.card?.priority] ?? 9;
+    return pa - pb;
+  });
+
+  container.innerHTML = sorted.map(item => {
+    const c = item.card;
+    if (!c) return '';
+    const cardType = item._card_type || 'situation';
+    const groupType = item._group_type || '';
+    const icon = GROUP_ICONS[groupType] || GROUP_ICONS[cardType] || '';
+    const typeLabel = cardType === 'standalone'
+      ? (GROUP_LABELS[groupType] || 'Standalone')
+      : 'Situation';
+
+    return `
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-type-tag">${icon} ${typeLabel}</div>
+            <div class="card-title">${esc(c.title)}</div>
+          </div>
+          <span class="priority-badge priority-${c.priority}">${c.priority?.replace('_', ' ')}</span>
+        </div>
+        <div class="card-narrative">${esc(c.narrative)}</div>
+        ${c.suggested_action ? `
+          <div class="card-action">
+            <div class="card-action-label">Suggested Action</div>
+            ${esc(c.suggested_action)}
+          </div>
+        ` : ''}
+        <div class="card-meta">
+          ${c.key_facts?.length ? `
+            <div class="meta-group">
+              <div class="meta-label">Key Facts</div>
+              ${c.key_facts.map(f => `<div class="meta-item">${esc(f)}</div>`).join('')}
+            </div>
+          ` : ''}
+          ${c.people_involved?.length ? `
+            <div class="meta-group">
+              <div class="meta-label">People</div>
+              ${c.people_involved.map(p => `<div class="meta-item">${esc(p.name)} <span class="role">\u2014 ${esc(p.role)}</span></div>`).join('')}
+            </div>
+          ` : ''}
+          <div class="meta-group">
+            <div class="meta-label">Details</div>
+            <div class="meta-item">${c.linked_email_ids?.length || 0} email${(c.linked_email_ids?.length || 0) !== 1 ? 's' : ''}</div>
+            ${c.deadlines?.length ? c.deadlines.map(d => `<div class="deadline-item">\u23f0 ${esc(d.date)}: ${esc(d.description)}</div>`).join('') : ''}
+            <div style="margin-top:4px;"><span class="confidence">${Math.round((c.confidence || 0) * 100)}% confidence</span></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderClusters(data) {
+  const container = document.getElementById('cluster-container');
+  const all = [];
+
+  (data.clusters.situations || []).forEach(s => {
+    all.push({ ...s, _type: 'situation', _typeLabel: 'Situation' });
+  });
+  (data.clusters.standalone_groups || []).forEach(g => {
+    all.push({ ...g, _type: g.group_type || 'other', _typeLabel: GROUP_LABELS[g.group_type] || 'Other' });
+  });
+
+  container.innerHTML = all.map(item => {
+    const entities = item.key_entities;
+    const pills = [];
+    if (entities) {
+      (entities.people || []).forEach(p => pills.push(esc(p)));
+      (entities.companies || []).forEach(c => pills.push(esc(c)));
+      (entities.projects || []).forEach(p => pills.push(esc(p)));
+    }
+    return `
+      <div class="cluster-card">
+        <div class="cluster-header">
+          <div class="cluster-title">${GROUP_ICONS[item._type] || ''} ${esc(item.title)}</div>
+          <span class="cluster-type-badge type-${item._type}">${item._typeLabel}</span>
+        </div>
+        <div class="cluster-summary">${esc(item.summary || '')}</div>
+        <div class="cluster-email-count">${item.email_ids?.length || 0} email${(item.email_ids?.length || 0) !== 1 ? 's' : ''}${item.estimated_urgency && item.estimated_urgency !== '?' ? ` \u00b7 ${item.estimated_urgency} urgency` : ''}</div>
+        ${pills.length ? `<div class="entity-pills">${pills.map(p => `<span class="entity-pill">${p}</span>`).join('')}</div>` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+function renderTriage(data) {
+  const tbody = document.getElementById('triage-body');
+  const emailMap = {};
+  (data.emails || []).forEach(e => emailMap[e.id] = e);
+
+  const kept = Object.entries(data.triage)
+    .filter(([, t]) => !t.skip)
+    .sort((a, b) => {
+      const uo = { high: 0, medium: 1, low: 2, none: 3 };
+      return (uo[a[1].urgency] || 9) - (uo[b[1].urgency] || 9);
+    });
+
+  tbody.innerHTML = kept.map(([eid, t]) => {
+    const e = emailMap[eid] || {};
+    const subj = (e.subject || '(no subject)').slice(0, 60);
+    const from = extractFrom(e.from);
+    const catClass = `cat-${t.category?.replace(/_noise$/, '')}`;
+    const urgClass = `urg-${t.urgency}`;
+    const override = t._known_contact_override ? '<span class="override-tag">known contact</span>' : '';
+    return `
+      <tr>
+        <td><span class="cat-badge ${catClass}">${t.category}</span></td>
+        <td><span class="${urgClass}">${t.urgency}</span></td>
+        <td>${esc(subj)}</td>
+        <td>${esc(from)}${override}</td>
+        <td>${esc(t.one_line_summary || '')}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderCost(data) {
+  if (!data.cost) return;
+  const stages = data.cost.per_stage || {};
+  const grid = document.getElementById('cost-grid');
+  const colors = { triage: 'var(--accent)', extract: 'var(--green)', cluster: 'var(--yellow)', card: 'var(--cyan)' };
+  const models = { triage: 'Haiku', extract: 'Sonnet', cluster: 'Sonnet', card: 'Sonnet' };
+
+  grid.innerHTML = ['triage', 'extract', 'cluster', 'card'].map(stage => {
+    const s = stages[stage];
+    if (!s) return '';
+    return `
+      <div class="cost-cell">
+        <div class="cost-val" style="color:${colors[stage]}">$${s.total_cost_usd.toFixed(2)}</div>
+        <div class="cost-label">Stage: ${stage.charAt(0).toUpperCase() + stage.slice(1)}</div>
+        <div class="cost-detail">${s.api_calls} calls \u00b7 ${models[stage]}</div>
+      </div>
+    `;
+  }).join('');
+
+  const summary = data.cost.summary;
+  document.getElementById('cost-summary').innerHTML = `
+    <div class="cost-big">
+      <div class="number" style="color:var(--green)">$${summary.cost_per_email_usd?.toFixed(3) || '?'}</div>
+      <div class="label">per email</div>
+    </div>
+    <div class="cost-big">
+      <div class="number">$${summary.estimated_monthly_cost_usd?.toFixed(2) || '?'}</div>
+      <div class="label">est. monthly</div>
+    </div>
+    <div class="cost-big">
+      <div class="number" style="color:var(--green)">${summary.cost_per_email_usd ? Math.round(0.02 / summary.cost_per_email_usd) + 'x' : '?'}</div>
+      <div class="label">under $0.02 target</div>
+    </div>
+  `;
+}
+
+function esc(s) {
+  if (!s) return '';
+  const d = document.createElement('div');
+  d.textContent = String(s);
+  return d.innerHTML;
+}
+
+function render() {
+  renderStats(DATA);
+  renderCards(DATA);
+  renderClusters(DATA);
+  renderTriage(DATA);
+  renderCost(DATA);
+}
+
+// Inline data injection point — replaced by the build script
+DATA.cards = CARDS_JSON;
+DATA.clusters = CLUSTERS_JSON;
+DATA.triage = TRIAGE_JSON;
+DATA.emails = EMAILS_JSON;
+DATA.cost = COST_JSON;
+
+render();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Secrets
+credentials.json
+token.json
+.env
+
+# Runtime data
+data/
+output/
+
+# Virtual environment
+.venv/
+
+# Logs
+*.log
